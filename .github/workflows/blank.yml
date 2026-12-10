@@ -1,0 +1,61 @@
+name: Crear APK de Neon Avatar
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+
+      - name: Preparar Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Preparar Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Preparar Android
+        uses: android-actions/setup-android@v3
+
+      - name: Instalar SDK
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Descomprimir proyecto
+        run: unzip -q Neon-Avatar-proyecto.zip -d proyecto
+
+      - name: Instalar dependencias
+        working-directory: proyecto/neon-avatar
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+        run: npm ci
+
+      - name: Preparar app Android
+        working-directory: proyecto/neon-avatar
+        run: |
+          npm run build
+          npx cap sync android
+
+      - name: Compilar APK de prueba
+        working-directory: proyecto/neon-avatar/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon --max-workers=2
+
+      - name: Guardar APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Neon-Avatar-APK
+          path: proyecto/neon-avatar/android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
